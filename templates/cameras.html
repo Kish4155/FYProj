@@ -1,0 +1,349 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Header & Action Buttons -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-display font-bold text-white tracking-tight flex items-center gap-3">
+        Camera Allotment & Hardware Matrix
+        <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-brand/10 text-brand border border-brand/30">
+          SURVEILLANCE CONFIG
+        </span>
+      </h1>
+      <p class="text-xs font-mono text-zinc-400 mt-1">Scan connected hardware USB webcams, assign campus zones, and configure detection modes</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="scanHardwareCameras()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-dark-750 border border-brand/40 text-xs font-mono text-brand hover:glow-cyan transition-all">
+        <i data-lucide="scan" class="w-4 h-4"></i>
+        Scan Hardware Cameras
+      </button>
+      <button onclick="openAllotModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand hover:bg-brand-400 text-dark-900 font-semibold text-xs font-mono transition-all glow-cyan">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        Allot New Camera
+      </button>
+    </div>
+  </div>
+
+  <!-- Hardware Detection Scanner Result Banner (Hidden until scanned) -->
+  <div id="hardware-scanner-panel" class="hidden panel p-4 border-brand/40 bg-brand/5 space-y-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2 text-brand font-mono text-xs font-semibold">
+        <i data-lucide="cpu" class="w-4 h-4"></i>
+        <span>HARDWARE CAMERAS DETECTED ON THIS SYSTEM</span>
+      </div>
+      <button onclick="document.getElementById('hardware-scanner-panel').classList.add('hidden')" class="text-zinc-400 hover:text-white font-mono text-xs">
+        ✕ Close
+      </button>
+    </div>
+    <div id="detected-devices-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+      <!-- Populated via scanHardwareCameras() -->
+    </div>
+  </div>
+
+  <!-- Allotted Cameras List & Live Feeds -->
+  <div id="cameras-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <!-- Populated via loadCameras() -->
+    <div class="panel p-8 text-center text-zinc-400 font-mono text-xs col-span-3">
+      <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-brand"></i>
+      Loading configured surveillance cameras...
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal: Allot / Add New Camera -->
+<div id="allot-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 hidden">
+  <div class="panel max-w-lg w-full p-6 border-brand/30 space-y-5">
+    <div class="flex items-center justify-between pb-3 border-b border-dark-700">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-brand">
+          <i data-lucide="video" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-semibold text-sm text-white">Allot Surveillance Camera</h3>
+          <p class="text-[11px] font-mono text-zinc-400">Bind physical camera to campus zone</p>
+        </div>
+      </div>
+      <button onclick="closeAllotModal()" class="text-zinc-400 hover:text-white font-mono text-xs">✕</button>
+    </div>
+
+    <form id="allot-camera-form" onsubmit="submitAllotCamera(event)" class="space-y-4 font-mono text-xs">
+      <div>
+        <label class="block text-zinc-300 mb-1">Camera Name / Identifier</label>
+        <input type="text" id="cam-name" required placeholder="e.g. Main Entrance Gate Camera" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-zinc-300 mb-1">Source Type</label>
+          <select id="cam-source-type" onchange="onSourceTypeChange()" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+            <option value="device">USB / Hardware Webcam</option>
+            <option value="ip">RTSP / HTTP IP Camera</option>
+            <option value="simulated">Surveillance Test Sensor</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-zinc-300 mb-1">Device Index / Stream URL</label>
+          <input type="text" id="cam-source-url" required value="0" placeholder="0 or rtsp://..." class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-zinc-300 mb-1">Campus Location / Zone</label>
+        <input type="text" id="cam-location" required placeholder="e.g. Block A - Entrance Corridor" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-zinc-300 mb-1">Detection Mode</label>
+          <select id="cam-mode" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+            <option value="all">Full Vision (Faces + Attendance + Threat)</option>
+            <option value="attendance_only">Attendance Only</option>
+            <option value="intruders">Intruders & Unknown Alert Only</option>
+            <option value="crowding">Overcrowding Detector</option>
+            <option value="disabled">Disabled / Video Only</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-zinc-300 mb-1">Zone Capacity Limit</label>
+          <input type="number" id="cam-capacity" value="10" min="1" max="100" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+        </div>
+      </div>
+
+      <div class="pt-3 flex gap-3">
+        <button type="button" onclick="closeAllotModal()" class="flex-1 py-2 rounded-lg bg-dark-750 hover:bg-dark-700 text-zinc-300 border border-dark-600">
+          Cancel
+        </button>
+        <button type="submit" class="flex-1 py-2 rounded-lg bg-brand hover:bg-brand-400 text-dark-900 font-bold glow-cyan transition-all">
+          Initialize Camera
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadCameras() {
+    try {
+      const res = await fetch('/api/cameras');
+      const data = await res.json();
+      if (data.success) {
+        const container = document.getElementById('cameras-container');
+        if (data.cameras.length === 0) {
+          container.innerHTML = `
+            <div class="panel p-12 text-center text-zinc-400 font-mono text-xs col-span-3 space-y-4">
+              <i data-lucide="video-off" class="w-10 h-10 mx-auto text-zinc-500"></i>
+              <p class="text-sm text-zinc-300">No Surveillance Cameras Configured</p>
+              <button onclick="openAllotModal()" class="px-4 py-2 rounded-lg bg-brand text-dark-900 font-bold">Allot Your First Camera</button>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        container.innerHTML = data.cameras.map(c => `
+          <div class="panel overflow-hidden border border-dark-700 panel-hover transition-all flex flex-col justify-between">
+            <div>
+              <!-- Stream Header -->
+              <div class="px-4 py-2.5 bg-dark-850 border-b border-dark-700 flex items-center justify-between text-xs font-mono">
+                <div class="flex items-center gap-2 truncate">
+                  <span class="w-2.5 h-2.5 rounded-full ${c.status === 'Active' ? 'bg-emerald-400 live-dot' : 'bg-zinc-600'}"></span>
+                  <span class="font-bold text-white truncate">${c.name}</span>
+                </div>
+                <button onclick="toggleCamera(${c.id})" class="px-2 py-0.5 rounded text-[10px] font-semibold border ${c.status === 'Active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-zinc-800 text-zinc-400 border-zinc-700'}">
+                  ${c.status}
+                </button>
+              </div>
+
+              <!-- Live Stream Window -->
+              <div class="scanline relative aspect-[16/10] bg-black overflow-hidden flex items-center justify-center">
+                ${c.status === 'Active' 
+                  ? `<img src="/video_feed/${c.id}" class="w-full h-full object-cover" alt="${c.name} live" onerror="this.parentElement.innerHTML='<div class=\\'text-rose-400 font-mono text-xs p-4\\'>STREAM DISCONNECTED</div>'">`
+                  : `<div class="font-mono text-xs text-zinc-500 flex flex-col items-center gap-2"><i data-lucide="video-off" class="w-8 h-8"></i> SENSOR OFFLINE</div>`
+                }
+              </div>
+
+              <!-- Camera Details & Mode Switcher -->
+              <div class="p-4 space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between text-zinc-400 text-[11px]">
+                  <span class="flex items-center gap-1.5 truncate"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-brand shrink-0"></i> ${c.location}</span>
+                  <span class="shrink-0 text-zinc-500">Src: ${c.source_url}</span>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-dark-700">
+                  <label class="text-[11px] text-zinc-400">Mode:</label>
+                  <select onchange="updateCameraMode(${c.id}, this.value)" class="px-2 py-1 rounded bg-dark-800 border border-dark-600 text-brand text-[11px] outline-none">
+                    <option value="all" ${c.detection_mode === 'all' ? 'selected' : ''}>Full AI Vision</option>
+                    <option value="attendance_only" ${c.detection_mode === 'attendance_only' ? 'selected' : ''}>Attendance Only</option>
+                    <option value="intruders" ${c.detection_mode === 'intruders' ? 'selected' : ''}>Intruders Only</option>
+                    <option value="crowding" ${c.detection_mode === 'crowding' ? 'selected' : ''}>Crowd Counter</option>
+                    <option value="disabled" ${c.detection_mode === 'disabled' ? 'selected' : ''}>Disabled</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer Action Bar -->
+            <div class="px-4 py-2.5 bg-dark-850/80 border-t border-dark-700 flex items-center justify-between font-mono text-xs">
+              <span class="text-emerald-400 text-[11px]">${c.live_stats ? c.live_stats.fps + ' FPS' : '30 FPS'}</span>
+              <button onclick="deleteCamera(${c.id})" class="text-rose-400 hover:text-rose-300 text-[11px] flex items-center gap-1">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remove
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        lucide.createIcons();
+      }
+    } catch (e) {
+      console.error("Cameras load error:", e);
+    }
+  }
+
+  // Scan Host Hardware Cameras
+  async function scanHardwareCameras() {
+    showToast("Scanning host machine for USB / webcam hardware...", "info");
+    try {
+      const res = await fetch('/api/cameras/detect');
+      const data = await res.json();
+      const panel = document.getElementById('hardware-scanner-panel');
+      const list = document.getElementById('detected-devices-list');
+      
+      panel.classList.remove('hidden');
+
+      if (data.devices && data.devices.length > 0) {
+        list.innerHTML = data.devices.map(d => `
+          <div class="p-3 rounded-lg bg-dark-800 border border-brand/30 flex items-center justify-between gap-2 font-mono text-xs">
+            <div>
+              <div class="font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-brand"></i>
+                Device Index ${d.index}
+              </div>
+              <div class="text-[10px] text-zinc-400">${d.name}</div>
+            </div>
+            <button onclick="quickAllotHardware('${d.index}', '${d.name}')" class="px-2.5 py-1 rounded bg-brand text-dark-900 font-bold text-[10px] glow-cyan">
+              Allot
+            </button>
+          </div>
+        `).join('');
+        showToast(`Discovered ${data.devices.length} hardware camera device(s)!`, "success");
+      } else {
+        list.innerHTML = `
+          <div class="col-span-3 p-3 text-center text-zinc-400 font-mono text-xs">
+            No physical USB webcams found on index 0-3. You can still allot Simulated Test Feeds or RTSP streams.
+          </div>
+        `;
+        showToast("No direct hardware webcams detected. You can allot simulated feeds.", "warning");
+      }
+      lucide.createIcons();
+    } catch (e) {
+      showToast("Error scanning cameras: " + e, "error");
+    }
+  }
+
+  function quickAllotHardware(index, name) {
+    document.getElementById('cam-name').value = `Camera Device ${index}`;
+    document.getElementById('cam-source-type').value = 'device';
+    document.getElementById('cam-source-url').value = index;
+    document.getElementById('cam-location').value = 'Campus Zone ' + (parseInt(index) + 1);
+    openAllotModal();
+  }
+
+  function onSourceTypeChange() {
+    const type = document.getElementById('cam-source-type').value;
+    const urlInput = document.getElementById('cam-source-url');
+    if (type === 'device') urlInput.value = '0';
+    else if (type === 'simulated') urlInput.value = 'sim_corridor';
+    else urlInput.value = 'rtsp://192.168.1.100:554/stream';
+  }
+
+  function openAllotModal() {
+    document.getElementById('allot-modal').classList.remove('hidden');
+  }
+
+  function closeAllotModal() {
+    document.getElementById('allot-modal').classList.add('hidden');
+  }
+
+  async function submitAllotCamera(e) {
+    e.preventDefault();
+    const payload = {
+      name: document.getElementById('cam-name').value,
+      source_type: document.getElementById('cam-source-type').value,
+      source_url: document.getElementById('cam-source-url').value,
+      location: document.getElementById('cam-location').value,
+      detection_mode: document.getElementById('cam-mode').value,
+      capacity_limit: document.getElementById('cam-capacity').value
+    };
+
+    try {
+      const res = await fetch('/api/cameras', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message, "success");
+        closeAllotModal();
+        loadCameras();
+      } else {
+        showToast(data.error || "Failed to allot camera", "error");
+      }
+    } catch (e) {
+      showToast("Error: " + e, "error");
+    }
+  }
+
+  async function toggleCamera(id) {
+    try {
+      const res = await fetch(`/api/cameras/${id}/toggle`, { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Camera status changed to ${data.status}`, "info");
+        loadCameras();
+      }
+    } catch (e) {
+      showToast("Toggle error", "error");
+    }
+  }
+
+  async function updateCameraMode(id, mode) {
+    try {
+      const res = await fetch(`/api/cameras/${id}/mode`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ detection_mode: mode })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Detection mode updated to ${mode}`, "success");
+        loadCameras();
+      }
+    } catch (e) {
+      showToast("Mode update error", "error");
+    }
+  }
+
+  async function deleteCamera(id) {
+    if (!confirm("Are you sure you want to remove this camera allotment?")) return;
+    try {
+      const res = await fetch(`/api/cameras/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showToast("Camera removed", "success");
+        loadCameras();
+      }
+    } catch (e) {
+      showToast("Delete error", "error");
+    }
+  }
+
+  loadCameras();
+</script>
+{% endblock %}

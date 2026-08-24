@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}CAMPUS-EYE // AI Surveillance & Face Recognition{% endblock %}</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              DEFAULT: '#5fe3d6',
+            },
+            dark: {
+              900: '#0a0d12',
+              850: '#0e1117',
+              800: '#12151c',
+              750: '#181c24',
+              700: '#212631',
+              600: '#323946'
+            },
+            accent: {
+              cyan: '#5fe3d6',
+              amber: '#f0b45a',
+              rose: '#ef5d63',
+              emerald: '#4ade80'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #0a0d12;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .panel {
+      background-color: rgba(18, 21, 28, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0.75rem;
+    }
+    .panel-hover:hover {
+      border-color: rgba(95, 227, 214, 0.3);
+      box-shadow: 0 0 20px rgba(95, 227, 214, 0.08);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 15px rgba(95, 227, 214, 0.25);
+    }
+    .glow-rose {
+      box-shadow: 0 0 15px rgba(239, 93, 99, 0.25);
+    }
+    .live-dot {
+      animation: pulse-dot 1.8s infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .scanline {
+      position: relative;
+    }
+    .scanline::after {
+      content: " ";
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      background-size: 100% 2px, 3px 100%;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0e1117; }
+    ::-webkit-scrollbar-thumb { background: #212631; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #323946; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-brand/20 selection:text-brand">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-dark-700 bg-dark-850/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Logo & System Status -->
+      <div class="flex items-center gap-4">
+        <a href="/" class="flex items-center gap-2.5 group">
+          <div class="w-9 h-9 rounded-lg bg-dark-750 border border-brand/40 flex items-center justify-center text-brand group-hover:glow-cyan transition-all">
+            <i data-lucide="scan-face" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-bold tracking-wider text-base text-white">CAMPUS-EYE</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-brand/10 text-brand border border-brand/30">v2.4-AI</span>
+            </div>
+            <p class="text-[11px] font-mono text-zinc-400">Intelligent Facial Vision & Attendance</p>
+          </div>
+        </a>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-dark-800/80 p-1 rounded-xl border border-dark-700">
+        <a href="/" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all {% if active_page == 'dashboard' %}bg-brand/15 text-brand border border-brand/30 shadow-sm{% else %}text-zinc-400 hover:text-zinc-200 hover:bg-dark-700/50{% endif %}">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          Overview
+        </a>
+        <a href="/cameras" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all {% if active_page == 'cameras' %}bg-brand/15 text-brand border border-brand/30 shadow-sm{% else %}text-zinc-400 hover:text-zinc-200 hover:bg-dark-700/50{% endif %}">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          Cameras & Allotment
+        </a>
+        <a href="/students" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all {% if active_page == 'students' %}bg-brand/15 text-brand border border-brand/30 shadow-sm{% else %}text-zinc-400 hover:text-zinc-200 hover:bg-dark-700/50{% endif %}">
+          <i data-lucide="user-check" class="w-4 h-4"></i>
+          Students & Face Enroll
+        </a>
+        <a href="/attendance" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all {% if active_page == 'attendance' %}bg-brand/15 text-brand border border-brand/30 shadow-sm{% else %}text-zinc-400 hover:text-zinc-200 hover:bg-dark-700/50{% endif %}">
+          <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+          Attendance Ledger
+        </a>
+        <a href="/alerts" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all {% if active_page == 'alerts' %}bg-brand/15 text-brand border border-brand/30 shadow-sm{% else %}text-zinc-400 hover:text-zinc-200 hover:bg-dark-700/50{% endif %}">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i>
+          Alerts
+        </a>
+      </nav>
+
+      <!-- Live Clock & Status Badge -->
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-dark-800 border border-dark-700 font-mono text-xs text-zinc-300">
+          <span class="w-2 h-2 rounded-full bg-accent-emerald live-dot"></span>
+          <span id="nav-clock">--:--:--</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-brand/10 border border-brand/30 text-brand font-mono text-xs flex items-center gap-1.5">
+          <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+          <span>AI Active</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Global Toast Notification Center -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Footer -->
+  <footer class="border-t border-dark-700 bg-dark-850 py-4 text-center text-xs font-mono text-zinc-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-brand"></span>
+        <span>CAMPUS-EYE Neural Surveillance Hub // Powered by Flask & PyTorch & OpenCV</span>
+      </div>
+      <div>Local Node: <span class="text-zinc-300">127.0.0.1:5050</span></div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    // Clock
+    function updateClock() {
+      const now = new Date();
+      const el = document.getElementById('nav-clock');
+      if (el) el.textContent = now.toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Toast Utility
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+        info: 'bg-dark-800/90 border-brand/50 text-cyan-200',
+        warning: 'bg-amber-950/90 border-amber-500/50 text-amber-200'
+      };
+
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info',
+        warning: 'alert-triangle'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 font-mono text-xs ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+        <span>${message}</span>
+      `;
+      
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 10);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,457 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Header & Action Buttons -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-display font-bold text-white tracking-tight flex items-center gap-3">
+        Student Face Directory & Neural Enrolment
+        <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-brand/10 text-brand border border-brand/30">
+          BIOMETRIC DATABASE
+        </span>
+      </h1>
+      <p class="text-xs font-mono text-zinc-400 mt-1">Enroll student biometric facial embeddings using PyTorch deep feature vectors for automated camera attendance</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="openEnrollModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand hover:bg-brand-400 text-dark-900 font-semibold text-xs font-mono transition-all glow-cyan">
+        <i data-lucide="scan-face" class="w-4 h-4"></i>
+        Enroll New Student Face
+      </button>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="panel p-4 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs">
+    <div class="relative w-full sm:w-80">
+      <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-zinc-400"></i>
+      <input type="text" id="search-student" oninput="filterStudents()" placeholder="Search by name, roll no, department..." class="w-full pl-9 pr-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+    </div>
+    <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end text-zinc-400">
+      <span id="student-count-badge" class="text-brand font-bold">0</span> students registered
+    </div>
+  </div>
+
+  <!-- Student Directory Table -->
+  <div class="panel overflow-hidden border border-dark-700">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left font-mono text-xs">
+        <thead class="bg-dark-850 border-b border-dark-700 text-zinc-400 text-[11px] uppercase tracking-wider">
+          <tr>
+            <th class="px-4 py-3">Student & Biometric Portrait</th>
+            <th class="px-4 py-3">Roll Number</th>
+            <th class="px-4 py-3">Department</th>
+            <th class="px-4 py-3">Face Enrolment Status</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="students-table-body" class="divide-y divide-dark-700/60">
+          <tr>
+            <td colspan="6" class="px-4 py-8 text-center text-zinc-500">
+              <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-brand"></i>
+              Loading student directory...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal: Student Face Enrollment (Webcam + Photo) -->
+<div id="enroll-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 hidden">
+  <div class="panel max-w-xl w-full p-6 border-brand/40 space-y-5 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between pb-3 border-b border-dark-700">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-brand">
+          <i data-lucide="scan-face" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-semibold text-sm text-white">Biometric Face Enrollment</h3>
+          <p class="text-[11px] font-mono text-zinc-400">Deep Neural Facial Feature Extraction</p>
+        </div>
+      </div>
+      <button onclick="closeEnrollModal()" class="text-zinc-400 hover:text-white font-mono text-xs">✕</button>
+    </div>
+
+    <form id="enroll-form" onsubmit="submitEnrollment(event)" class="space-y-4 font-mono text-xs">
+      
+      <!-- Student Info Fields -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-zinc-300 mb-1">Full Name</label>
+          <input type="text" id="enroll-name" required placeholder="e.g. Aarav Sharma" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+        </div>
+        <div>
+          <label class="block text-zinc-300 mb-1">Roll Number</label>
+          <input type="text" id="enroll-roll" required placeholder="e.g. CS2026001" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none uppercase">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-zinc-300 mb-1">Department</label>
+          <select id="enroll-dept" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+            <option value="Computer Science & Eng">Computer Science & Eng</option>
+            <option value="Electrical Engineering">Electrical Engineering</option>
+            <option value="Mechanical Engineering">Mechanical Engineering</option>
+            <option value="Electronics & Comm">Electronics & Comm</option>
+            <option value="Civil Engineering">Civil Engineering</option>
+            <option value="Information Tech">Information Tech</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-zinc-300 mb-1">Status</label>
+          <select id="enroll-status" class="w-full px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Biometric Capture Section -->
+      <div class="pt-2 border-t border-dark-700 space-y-3">
+        <label class="block text-brand font-semibold flex items-center justify-between">
+          <span>Face Biometric Input</span>
+          <span class="text-[10px] text-zinc-400 font-normal">Select Webcam Capture or Upload</span>
+        </label>
+
+        <!-- Mode Toggle: Webcam vs File Upload -->
+        <div class="flex gap-2 p-1 bg-dark-800 rounded-lg border border-dark-700">
+          <button type="button" onclick="setCaptureMode('webcam')" id="mode-btn-webcam" class="flex-1 py-1.5 rounded-md bg-brand/20 text-brand border border-brand/40 font-bold transition-all">
+            Live Webcam Capture
+          </button>
+          <button type="button" onclick="setCaptureMode('upload')" id="mode-btn-upload" class="flex-1 py-1.5 rounded-md text-zinc-400 hover:text-white transition-all">
+            Upload Image File
+          </button>
+        </div>
+
+        <!-- Webcam Live Feed Container -->
+        <div id="webcam-container" class="space-y-2">
+          <div class="scanline relative aspect-square max-w-[280px] mx-auto rounded-xl border border-dark-600 bg-black overflow-hidden flex items-center justify-center">
+            <video id="enroll-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            
+            <!-- Alignment Face Guides -->
+            <div class="pointer-events-none absolute inset-[15%] rounded-3xl border-2 border-dashed border-brand/60 flex items-center justify-center">
+              <div class="text-[10px] font-mono text-brand/80 bg-dark-900/80 px-2 py-0.5 rounded">ALIGN FACE HERE</div>
+            </div>
+
+            <!-- Captured Image Preview Overlay -->
+            <img id="enroll-preview" class="absolute inset-0 w-full h-full object-cover hidden" alt="Captured Face Preview">
+          </div>
+
+          <div class="flex gap-2 justify-center">
+            <button type="button" onclick="captureWebcamSnapshot()" id="btn-snap" class="px-4 py-2 rounded-lg bg-dark-750 hover:bg-dark-700 border border-brand/40 text-brand flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              <span>Snap Photo</span>
+            </button>
+            <button type="button" onclick="retakeWebcamSnapshot()" id="btn-retake" class="px-4 py-2 rounded-lg bg-dark-750 hover:bg-dark-700 border border-zinc-600 text-zinc-300 hidden flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Retake</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- File Upload Container -->
+        <div id="upload-container" class="hidden space-y-2">
+          <div class="p-6 border-2 border-dashed border-dark-600 hover:border-brand/40 rounded-xl bg-dark-800/50 text-center cursor-pointer" onclick="document.getElementById('enroll-file').click()">
+            <i data-lucide="upload-cloud" class="w-8 h-8 mx-auto text-brand mb-2"></i>
+            <p class="text-zinc-300 font-semibold">Click to select face portrait photo</p>
+            <p class="text-[10px] text-zinc-500 mt-1">Supports JPG, PNG, WEBP (Clear, well-lit frontal face)</p>
+            <input type="file" id="enroll-file" accept="image/*" onchange="previewUploadedFile(event)" class="hidden">
+          </div>
+          <div id="file-preview-box" class="hidden max-w-[200px] mx-auto aspect-square rounded-xl overflow-hidden border border-brand/40">
+            <img id="file-preview-img" class="w-full h-full object-cover">
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="pt-3 flex gap-3">
+        <button type="button" onclick="closeEnrollModal()" class="flex-1 py-2 rounded-lg bg-dark-750 hover:bg-dark-700 text-zinc-300 border border-dark-600">
+          Cancel
+        </button>
+        <button type="submit" id="btn-submit-enroll" class="flex-1 py-2 rounded-lg bg-brand hover:bg-brand-400 text-dark-900 font-bold glow-cyan transition-all flex items-center justify-center gap-2">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Enroll & Extract Embedding</span>
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let allStudents = [];
+  let webcamStream = null;
+  let capturedBase64 = null;
+  let currentCaptureMode = 'webcam';
+
+  async function loadStudents() {
+    try {
+      const res = await fetch('/api/students');
+      const data = await res.json();
+      if (data.success) {
+        allStudents = data.students;
+        renderStudents(allStudents);
+      }
+    } catch (e) {
+      console.error("Student load error:", e);
+    }
+  }
+
+  function renderStudents(students) {
+    const tbody = document.getElementById('students-table-body');
+    document.getElementById('student-count-badge').textContent = students.length;
+
+    if (students.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="px-4 py-8 text-center text-zinc-500">
+            No students found. Click "Enroll New Student Face" to register.
+          </td>
+        </tr>
+      `;
+      lucide.createIcons();
+      return;
+    }
+
+    tbody.innerHTML = students.map(s => `
+      <tr class="hover:bg-dark-750/50 transition-colors">
+        <td class="px-4 py-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-dark-750 border ${s.face_enrolled ? 'border-brand glow-cyan' : 'border-zinc-700'} overflow-hidden flex items-center justify-center shrink-0">
+              ${s.photo_path 
+                ? `<img src="${s.photo_path}" class="w-full h-full object-cover">`
+                : `<i data-lucide="user" class="w-5 h-5 text-zinc-500"></i>`
+              }
+            </div>
+            <div>
+              <div class="font-bold text-zinc-200">${s.name}</div>
+              <div class="text-[10px] text-zinc-500">Registered: ${new Date(s.created_at).toLocaleDateString()}</div>
+            </div>
+          </div>
+        </td>
+        <td class="px-4 py-3 font-bold text-brand">${s.roll_no}</td>
+        <td class="px-4 py-3 text-zinc-300">${s.department}</td>
+        <td class="px-4 py-3">
+          ${s.face_enrolled 
+            ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand/10 text-brand border border-brand/30">
+                <i data-lucide="scan" class="w-3 h-3"></i> Neural Enrolled
+               </span>`
+            : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                <i data-lucide="clock" class="w-3 h-3"></i> Pending Face Capture
+               </span>`
+          }
+        </td>
+        <td class="px-4 py-3">
+          <button onclick="toggleStudentStatus(${s.id})" class="px-2 py-0.5 rounded text-[10px] font-semibold border ${s.status === 'Active' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-zinc-800 text-zinc-400 border-zinc-700'}">
+            ${s.status}
+          </button>
+        </td>
+        <td class="px-4 py-3 text-right">
+          <button onclick="deleteStudent(${s.id})" class="p-1.5 rounded hover:bg-rose-950/40 text-rose-400 transition-colors">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </td>
+      </tr>
+    `).join('');
+
+    lucide.createIcons();
+  }
+
+  function filterStudents() {
+    const q = document.getElementById('search-student').value.toLowerCase();
+    const filtered = allStudents.filter(s => 
+      s.name.toLowerCase().includes(q) ||
+      s.roll_no.toLowerCase().includes(q) ||
+      s.department.toLowerCase().includes(q)
+    );
+    renderStudents(filtered);
+  }
+
+  // Enrollment Modal & Webcam Management
+  async function openEnrollModal() {
+    document.getElementById('enroll-modal').classList.remove('hidden');
+    setCaptureMode('webcam');
+  }
+
+  function closeEnrollModal() {
+    document.getElementById('enroll-modal').classList.add('hidden');
+    stopWebcam();
+  }
+
+  function setCaptureMode(mode) {
+    currentCaptureMode = mode;
+    const btnWebcam = document.getElementById('mode-btn-webcam');
+    const btnUpload = document.getElementById('mode-btn-upload');
+    const webcamContainer = document.getElementById('webcam-container');
+    const uploadContainer = document.getElementById('upload-container');
+
+    if (mode === 'webcam') {
+      btnWebcam.className = "flex-1 py-1.5 rounded-md bg-brand/20 text-brand border border-brand/40 font-bold transition-all";
+      btnUpload.className = "flex-1 py-1.5 rounded-md text-zinc-400 hover:text-white transition-all";
+      webcamContainer.classList.remove('hidden');
+      uploadContainer.classList.add('hidden');
+      startWebcam();
+    } else {
+      btnUpload.className = "flex-1 py-1.5 rounded-md bg-brand/20 text-brand border border-brand/40 font-bold transition-all";
+      btnWebcam.className = "flex-1 py-1.5 rounded-md text-zinc-400 hover:text-white transition-all";
+      uploadContainer.classList.remove('hidden');
+      webcamContainer.classList.add('hidden');
+      stopWebcam();
+    }
+  }
+
+  async function startWebcam() {
+    retakeWebcamSnapshot();
+    try {
+      webcamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 480 } });
+      const video = document.getElementById('enroll-video');
+      video.srcObject = webcamStream;
+    } catch (e) {
+      showToast("Webcam access error. You can use 'Upload Image File' instead.", "warning");
+    }
+  }
+
+  function stopWebcam() {
+    if (webcamStream) {
+      webcamStream.getTracks().forEach(t => t.stop());
+      webcamStream = null;
+    }
+  }
+
+  function captureWebcamSnapshot() {
+    const video = document.getElementById('enroll-video');
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d');
+    
+    // Draw cropped center square
+    const side = Math.min(video.videoWidth, video.videoHeight) || 480;
+    const sx = (video.videoWidth - side) / 2;
+    const sy = (video.videoHeight - side) / 2;
+    ctx.drawImage(video, sx, sy, side, side, 0, 0, 480, 480);
+    
+    capturedBase64 = canvas.toDataURL('image/jpeg', 0.9);
+    
+    const preview = document.getElementById('enroll-preview');
+    preview.src = capturedBase64;
+    preview.classList.remove('hidden');
+    
+    document.getElementById('btn-snap').classList.add('hidden');
+    document.getElementById('btn-retake').classList.remove('hidden');
+    showToast("Face frame captured! Ready for enrollment.", "info");
+  }
+
+  function retakeWebcamSnapshot() {
+    capturedBase64 = null;
+    document.getElementById('enroll-preview').classList.add('hidden');
+    document.getElementById('btn-snap').classList.remove('hidden');
+    document.getElementById('btn-retake').classList.add('hidden');
+  }
+
+  function previewUploadedFile(e) {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        document.getElementById('file-preview-img').src = evt.target.result;
+        document.getElementById('file-preview-box').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  async function submitEnrollment(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-submit-enroll');
+    btn.disabled = true;
+    btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Extracting Features...`;
+    lucide.createIcons();
+
+    const formData = new FormData();
+    formData.append("name", document.getElementById('enroll-name').value);
+    formData.append("roll_no", document.getElementById('enroll-roll').value);
+    formData.append("department", document.getElementById('enroll-dept').value);
+    formData.append("status", document.getElementById('enroll-status').value);
+
+    if (currentCaptureMode === 'webcam') {
+      if (!capturedBase64) {
+        showToast("Please snap a face photo first.", "warning");
+        btn.disabled = false;
+        btn.innerHTML = `<span>Enroll & Extract Embedding</span>`;
+        return;
+      }
+      formData.append("image_base64", capturedBase64);
+    } else {
+      const fileInput = document.getElementById('enroll-file');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        showToast("Please select a face image file.", "warning");
+        btn.disabled = false;
+        btn.innerHTML = `<span>Enroll & Extract Embedding</span>`;
+        return;
+      }
+      formData.append("photo", fileInput.files[0]);
+    }
+
+    try {
+      const res = await fetch('/api/students/enroll', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        showToast(data.message, "success");
+        closeEnrollModal();
+        loadStudents();
+      } else {
+        showToast(data.error || "Enrollment failed", "error");
+      }
+    } catch (err) {
+      showToast("Enrollment error: " + err, "error");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<span>Enroll & Extract Embedding</span>`;
+    }
+  }
+
+  async function toggleStudentStatus(id) {
+    try {
+      const res = await fetch(`/api/students/${id}/toggle`, { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Student status updated to ${data.status}`, "info");
+        loadStudents();
+      }
+    } catch (e) {
+      showToast("Error updating status", "error");
+    }
+  }
+
+  async function deleteStudent(id) {
+    if (!confirm("Are you sure you want to delete this student and their facial embeddings?")) return;
+    try {
+      const res = await fetch(`/api/students/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        showToast("Student deleted", "success");
+        loadStudents();
+      }
+    } catch (e) {
+      showToast("Delete error", "error");
+    }
+  }
+
+  loadStudents();
+</script>
+{% endblock %}

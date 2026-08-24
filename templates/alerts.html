@@ -1,0 +1,153 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-display font-bold text-white tracking-tight flex items-center gap-3">
+        Campus Security & Intrusion Center
+        <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-rose-500/10 text-rose-400 border border-rose-500/30">
+          ANOMALY DETECTION
+        </span>
+      </h1>
+      <p class="text-xs font-mono text-zinc-400 mt-1">Automated threat identification: unregistered faces, room capacity violations & perimeter security</p>
+    </div>
+
+    <!-- Filter Toggle -->
+    <div class="flex items-center gap-2 font-mono text-xs">
+      <button onclick="setAlertFilter('unresolved')" id="filter-btn-unresolved" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold transition-all">
+        Unresolved Only
+      </button>
+      <button onclick="setAlertFilter('all')" id="filter-btn-all" class="px-3 py-1.5 rounded-lg bg-dark-750 text-zinc-400 hover:text-white border border-dark-600 transition-all">
+        All Alerts History
+      </button>
+    </div>
+  </div>
+
+  <!-- Alerts Grid Container -->
+  <div id="alerts-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="panel p-8 text-center text-zinc-400 font-mono text-xs col-span-3">
+      <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-brand"></i>
+      Loading security threat alerts...
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let allAlerts = [];
+  let currentFilter = 'unresolved';
+
+  async function loadAlerts() {
+    try {
+      const res = await fetch('/api/alerts');
+      const data = await res.json();
+      if (data.success) {
+        allAlerts = data.alerts;
+        renderAlerts();
+      }
+    } catch (e) {
+      console.error("Alerts load error:", e);
+    }
+  }
+
+  function setAlertFilter(filter) {
+    currentFilter = filter;
+    const btnUnresolved = document.getElementById('filter-btn-unresolved');
+    const btnAll = document.getElementById('filter-btn-all');
+
+    if (filter === 'unresolved') {
+      btnUnresolved.className = "px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold transition-all";
+      btnAll.className = "px-3 py-1.5 rounded-lg bg-dark-750 text-zinc-400 hover:text-white border border-dark-600 transition-all";
+    } else {
+      btnAll.className = "px-3 py-1.5 rounded-lg bg-brand/20 text-brand border border-brand/40 font-bold transition-all";
+      btnUnresolved.className = "px-3 py-1.5 rounded-lg bg-dark-750 text-zinc-400 hover:text-white border border-dark-600 transition-all";
+    }
+    renderAlerts();
+  }
+
+  function renderAlerts() {
+    const container = document.getElementById('alerts-container');
+    const filtered = currentFilter === 'unresolved' 
+      ? allAlerts.filter(a => !a.is_resolved)
+      : allAlerts;
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="panel p-12 text-center text-zinc-400 font-mono text-xs col-span-3 space-y-3 border-emerald-500/20">
+          <i data-lucide="shield-check" class="w-10 h-10 mx-auto text-emerald-400"></i>
+          <p class="text-sm text-zinc-200">No active security alerts</p>
+          <p class="text-zinc-500 text-[11px]">All surveillance zones are secure and operating normally.</p>
+        </div>
+      `;
+      lucide.createIcons();
+      return;
+    }
+
+    container.innerHTML = filtered.map(a => `
+      <div class="panel p-4 flex flex-col justify-between border ${a.is_resolved ? 'border-dark-700 opacity-60' : 'border-rose-500/30 bg-rose-950/10'} space-y-3 font-mono text-xs">
+        <div>
+          <!-- Header Tag -->
+          <div class="flex items-center justify-between pb-2 border-b border-dark-700/60">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${a.is_resolved ? 'bg-zinc-800 text-zinc-400' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">
+              <i data-lucide="${a.is_resolved ? 'check' : 'alert-triangle'}" class="w-3 h-3"></i>
+              ${a.alert_type}
+            </span>
+            <span class="text-[10px] text-zinc-500">${new Date(a.timestamp).toLocaleTimeString()}</span>
+          </div>
+
+          <!-- Alert Snapshot if present -->
+          ${a.snapshot_path ? `
+            <div class="mt-2.5 rounded-lg overflow-hidden border border-rose-500/30 aspect-video bg-black">
+              <img src="/static/uploads/alerts/${a.snapshot_path}" class="w-full h-full object-cover">
+            </div>
+          ` : ''}
+
+          <!-- Description -->
+          <p class="text-zinc-200 text-xs mt-2 font-medium">${a.description}</p>
+          
+          <!-- Location -->
+          <div class="text-[11px] text-zinc-400 mt-2 flex items-center gap-1">
+            <i data-lucide="cctv" class="w-3.5 h-3.5 text-zinc-500"></i>
+            <span>${a.camera_name} (${a.camera_location})</span>
+          </div>
+        </div>
+
+        <!-- Action Footer -->
+        <div class="pt-2 border-t border-dark-700 flex items-center justify-between">
+          <span class="text-[10px] text-zinc-500">Conf: ${(a.confidence * 100).toFixed(0)}%</span>
+          ${!a.is_resolved ? `
+            <button onclick="resolveAlert(${a.id})" class="px-3 py-1 rounded bg-dark-750 hover:bg-emerald-950/50 text-zinc-300 hover:text-emerald-400 border border-dark-600 hover:border-emerald-500/40 text-[11px] flex items-center gap-1">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i> Resolve Threat
+            </button>
+          ` : `
+            <span class="text-[10px] text-emerald-400 font-bold">Resolved</span>
+          `}
+        </div>
+      </div>
+    `).join('');
+
+    lucide.createIcons();
+  }
+
+  async function resolveAlert(id) {
+    try {
+      const res = await fetch(`/api/alerts/${id}/resolve`, { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        showToast("Alert marked as resolved", "success");
+        loadAlerts();
+      }
+    } catch (e) {
+      showToast("Error resolving alert", "error");
+    }
+  }
+
+  loadAlerts();
+  setInterval(loadAlerts, 5000);
+</script>
+{% endblock %}

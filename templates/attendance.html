@@ -1,0 +1,152 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Header & Export Action -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-display font-bold text-white tracking-tight flex items-center gap-3">
+        Automated Facial Attendance Ledger
+        <span class="px-2 py-0.5 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+          LOGGED IN REAL-TIME
+        </span>
+      </h1>
+      <p class="text-xs font-mono text-zinc-400 mt-1">Verified attendance events captured automatically via camera face recognition</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <a href="/api/attendance/export" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-750 hover:bg-dark-700 border border-brand/40 text-brand text-xs font-mono transition-all glow-cyan">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        Export Ledger (CSV)
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter & Search Controls -->
+  <div class="panel p-4 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs">
+    <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+      <div class="relative">
+        <select id="filter-dept" onchange="loadAttendance()" class="px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+          <option value="">All Departments</option>
+          <option value="Computer Science & Eng">Computer Science & Eng</option>
+          <option value="Electrical Engineering">Electrical Engineering</option>
+          <option value="Mechanical Engineering">Mechanical Engineering</option>
+          <option value="Electronics & Comm">Electronics & Comm</option>
+          <option value="Civil Engineering">Civil Engineering</option>
+        </select>
+      </div>
+      <div class="relative">
+        <select id="filter-limit" onchange="loadAttendance()" class="px-3 py-2 rounded-lg bg-dark-800 border border-dark-600 focus:border-brand text-white outline-none">
+          <option value="50">Last 50 Records</option>
+          <option value="100" selected>Last 100 Records</option>
+          <option value="250">Last 250 Records</option>
+        </select>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 text-zinc-400">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+      <span>Auto-refreshing stream</span>
+    </div>
+  </div>
+
+  <!-- Attendance Table -->
+  <div class="panel overflow-hidden border border-dark-700">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left font-mono text-xs">
+        <thead class="bg-dark-850 border-b border-dark-700 text-zinc-400 text-[11px] uppercase tracking-wider">
+          <tr>
+            <th class="px-4 py-3">Timestamp</th>
+            <th class="px-4 py-3">Student Name</th>
+            <th class="px-4 py-3">Roll Number</th>
+            <th class="px-4 py-3">Department</th>
+            <th class="px-4 py-3">Surveillance Camera</th>
+            <th class="px-4 py-3">Neural Confidence</th>
+            <th class="px-4 py-3 text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody id="attendance-table-body" class="divide-y divide-dark-700/60">
+          <tr>
+            <td colspan="7" class="px-4 py-8 text-center text-zinc-500">
+              <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-brand"></i>
+              Loading attendance ledger...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadAttendance() {
+    const dept = document.getElementById('filter-dept').value;
+    const limit = document.getElementById('filter-limit').value;
+    
+    try {
+      const url = `/api/attendance?limit=${limit}&department=${encodeURIComponent(dept)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      
+      if (data.success) {
+        const tbody = document.getElementById('attendance-table-body');
+        if (data.records.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" class="px-4 py-8 text-center text-zinc-500">
+                No attendance logs found matching current filter.
+              </td>
+            </tr>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        tbody.innerHTML = data.records.map(r => `
+          <tr class="hover:bg-dark-750/50 transition-colors">
+            <td class="px-4 py-3 text-zinc-400 whitespace-nowrap">
+              ${new Date(r.timestamp).toLocaleString()}
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-full bg-dark-750 border border-brand/30 overflow-hidden flex items-center justify-center shrink-0">
+                  ${r.photo_path 
+                    ? `<img src="${r.photo_path}" class="w-full h-full object-cover">`
+                    : `<i data-lucide="user" class="w-3.5 h-3.5 text-brand"></i>`
+                  }
+                </div>
+                <span class="font-bold text-white">${r.student_name}</span>
+              </div>
+            </td>
+            <td class="px-4 py-3 font-bold text-brand">${r.roll_no}</td>
+            <td class="px-4 py-3 text-zinc-300">${r.department}</td>
+            <td class="px-4 py-3 text-zinc-300">
+              <span class="flex items-center gap-1.5"><i data-lucide="cctv" class="w-3.5 h-3.5 text-zinc-500"></i> ${r.camera_name}</span>
+            </td>
+            <td class="px-4 py-3">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                ${(r.confidence * 100).toFixed(0)}% Match
+              </span>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                ${r.status}
+              </span>
+            </td>
+          </tr>
+        `).join('');
+
+        lucide.createIcons();
+      }
+    } catch (e) {
+      console.error("Attendance fetch error:", e);
+    }
+  }
+
+  loadAttendance();
+  setInterval(loadAttendance, 4000);
+</script>
+{% endblock %}
